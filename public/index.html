@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>图片网格排版器</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f5f7;
+      --panel: #ffffff;
+      --panel-2: #f8f9fb;
+      --text: #20242b;
+      --muted: #68717e;
+      --line: #e1e5ea;
+      --accent: #5268d8;
+      --accent-hover: #4358c3;
+      --danger: #bd4545;
+      --shadow: 0 8px 28px rgba(20, 28, 45, .06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111419;
+        --panel: #1b2028;
+        --panel-2: #222833;
+        --text: #edf0f5;
+        --muted: #a3adba;
+        --line: #343d49;
+        --accent: #8a9aff;
+        --accent-hover: #a3afff;
+        --danger: #ff8585;
+        --shadow: 0 8px 28px rgba(0, 0, 0, .18);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 18px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(1240px, 100%); margin: 0 auto; }
+    header { margin: 0 0 22px; }
+    h1 { margin: 0 0 6px; font-size: clamp(24px, 3vw, 32px); letter-spacing: -.03em; }
+    header p { margin: 0; color: var(--muted); }
+    .workspace { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .panel {
+      min-width: 0;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .section + .section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+    h2 { margin: 0 0 13px; font-size: 16px; }
+    .subtle { color: var(--muted); font-size: 12px; }
+    .drop-zone {
+      display: grid; place-items: center; gap: 6px;
+      min-height: 116px; padding: 18px;
+      border: 1.5px dashed var(--line); border-radius: 12px;
+      background: var(--panel-2); text-align: center; cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .drop-zone.dragging { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+    .drop-zone strong { font-size: 14px; }
+    .drop-zone span { color: var(--muted); font-size: 12px; }
+    input[type=file] { display: none; }
+    .file-list { display: grid; gap: 8px; margin-top: 12px; }
+    .file-item {
+      display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+      padding: 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
+    }
+    .file-item img { width: 44px; height: 54px; border-radius: 5px; object-fit: contain; background: #dfe2e7; }
+    .file-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
+    .file-size { color: var(--muted); font-size: 11px; }
+    .file-actions { display: flex; gap: 4px; }
+    button, select, input[type=number], input[type=color], input[type=password] {
+      font: inherit;
+    }
+    button {
+      border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px;
+      background: var(--panel-2); color: var(--text); cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { border-color: var(--accent); background: var(--accent); color: white; font-weight: 650; }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.small { padding: 4px 7px; font-size: 12px; }
+    button.danger { color: var(--danger); }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr; gap: 13px 12px; }
+    .field { display: grid; gap: 5px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; color: var(--muted); }
+    .field input[type=number], .field select, .field input[type=password] {
+      width: 100%; min-height: 37px; padding: 7px 9px;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: var(--panel-2); color: var(--text);
+    }
+    .field input[type=color] { width: 100%; height: 37px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .check-row input { accent-color: var(--accent); }
+    .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .button-row button { flex: 1; }
+    .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+    .preview-head h2 { margin: 0; }
+    .preview-meta { color: var(--muted); font-size: 12px; text-align: right; }
+    .preview-stage {
+      display: grid; place-items: center; min-height: 360px; padding: 18px;
+      overflow: auto; border: 1px solid var(--line); border-radius: 12px;
+      background-color: var(--panel-2);
+      background-image: linear-gradient(45deg, color-mix(in srgb, var(--muted) 9%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in srgb, var(--muted) 9%, transparent) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, color-mix(in srgb, var(--muted) 9%, transparent) 75%), linear-gradient(-45deg, transparent 75%, color-mix(in srgb, var(--muted) 9%, transparent) 75%);
+      background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+    #previewCanvas { display: block; max-width: 100%; max-height: 72vh; width: auto; height: auto; object-fit: contain; box-shadow: 0 3px 18px rgba(0,0,0,.16); }
+    .empty-preview { color: var(--muted); text-align: center; font-size: 13px; }
+    .status { min-height: 22px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+    .status.error { color: var(--danger); }
+    .result { display: none; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .result.visible { display: block; }
+    .result textarea { display: block; width: 100%; min-height: 82px; margin-top: 8px; padding: 9px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .notice { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: var(--panel-2); color: var(--muted); font-size: 12px; }
+    @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) {
+      body { padding: 18px 10px 32px; }
+      .panel { padding: 14px; }
+      .settings-grid { grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr; }
+      .preview-stage { min-height: 240px; padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>图片网格排版器</h1>
+    <!-- <p>把多张图片合成为一张轻量 WebP，直接嵌入 Markdown。</p> -->
+  </header>
+
+  <div class="workspace">
+    <section class="panel">
+      <div class="section">
+        <h2>添加图片</h2>
+        <label class="drop-zone" id="dropZone" for="fileInput">
+          <strong>点击选择，或将图片拖到这里</strong>
+          <span>支持 JPG、PNG、WebP；原图只在浏览器本地处理</span>
+        </label>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+        <div id="fileList" class="file-list"></div>
+        <div class="button-row" style="margin-top:10px">
+          <button id="addMoreBtn" type="button">继续添加</button>
+          <button id="clearBtn" type="button" class="danger">清空</button>
+        </div>
+        <div class="subtle" id="imageCount" style="margin-top:7px">尚未添加图片</div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="合成预览">
+      <div class="preview-head">
+        <h2>实时预览</h2>
+        <div class="preview-meta" id="previewMeta">等待添加图片</div>
+      </div>
+      <div class="preview-stage" id="previewStage">
+        <div class="empty-preview" id="emptyPreview">添加图片后，这里会显示合成效果。</div>
+        <canvas id="previewCanvas" hidden></canvas>
+      </div>
+      <!-- <div class="subtle" style="margin-top:12px">预览按目标显示宽度和清晰倍率绘制。最终文件会优先降低压缩质量，必要时再适度缩小像素尺寸，以控制文件体积。</div> -->
+      
+
+      <div class="section">
+        <!-- <h2>2. 网格参数</h2> -->
+        <div class="settings-grid">
+          <div class="field">
+            <label for="columns">每行列数</label>
+            <input id="columns" type="number" min="1" max="8" value="3">
+          </div>
+          <div class="field">
+            <label for="ratio">单张比例</label>
+            <select id="ratio">
+              <option value="auto">自动</option>
+              <option value="2:3">2:3</option>
+              <option value="3:4">3:4</option>
+              <option value="4:5">4:5</option>
+              <option value="1:1">1:1</option>
+              <option value="16:9">16:9</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="displayWidth">显示宽度</label>
+            <input id="displayWidth" type="number" min="320" max="2000" step="40" value="960">
+          </div>
+          <div class="field">
+            <label for="pixelRatio">清晰倍率</label>
+            <select id="pixelRatio">
+              <option value="1">1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="padding">外边距</label>
+            <input id="padding" type="number" min="0" max="160" value="24">
+          </div>
+          <div class="field">
+            <label for="gap">图片间距</label>
+            <input id="gap" type="number" min="0" max="100" value="16">
+          </div>
+          <div class="field">
+            <label for="background">背景颜色</label>
+            <input id="background" type="color" value="#ffffff">
+          </div>
+          <div class="field">
+            <label for="targetSize">最大MB</label>
+            <input id="targetSize" type="number" min="0.2" max="12" step="0.1" value="0.5">
+          </div>
+          <div class="field full">
+            <label for="quality">初始压缩质量：<span id="qualityValue">86%</span></label>
+            <input id="quality" type="range" min="65" max="95" value="86" style="width:100%;accent-color:var(--accent)">
+          </div>
+          <div class="field full">
+            <label class="check-row"><input id="centerLastRow" type="checkbox" checked> 最后一行不满列时居中</label>
+          </div>
+        </div>
+      </div>
+      
+      <div class="section">
+        <!-- <h2>3. 生成与保存</h2> -->
+        <div class="button-row">
+          <button id="generateBtn" type="button" class="primary" disabled>生成优化图片</button>
+          <button id="downloadBtn" type="button" disabled>下载图片</button>
+        </div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+        <!-- <div id="tokenField" class="field" style="display:none;margin-top:10px">
+          <label for="uploadToken">上传令牌</label>
+          <input id="uploadToken" type="password" autocomplete="off" placeholder="（服务端启用时填写）">
+        </div>
+        <button id="uploadBtn" type="button" class="primary" style="width:100%;margin-top:10px" disabled>上传到服务器并生成 Markdown</button>
+        <div class="result" id="result">
+          <strong>Markdown 引用</strong>
+          <textarea id="markdownOutput" readonly spellcheck="false"></textarea>
+          <div class="button-row" style="margin-top:8px">
+            <button id="copyMarkdownBtn" type="button" class="primary">复制 Markdown</button>
+            <button id="openImageBtn" type="button">打开成品图片</button>
+          </div>
+        </div> -->
+      </div>
+
+    </section>
+  </div>
+</main>
+
+<script>window.APP_CONFIG = __APP_CONFIG__;</script>
+<script>
+(() => {
+  'use strict';
+  const CONFIG = window.APP_CONFIG || { basePath: '/pics', publicBaseUrl: '', uploadTokenRequired: false };
+  const $ = (id) => document.getElementById(id);
+  const state = { files: [], bitmaps: [], blob: null, objectUrl: '', uploadedUrl: '' };
+  const maxImages = 40;
+  const maxSourceFileBytes = 30 * 1024 * 1024;
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/jpg']);
+
+  const fileInput = $('fileInput');
+  const dropZone = $('dropZone');
+  const canvas = $('previewCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const status = $('status');
+
+  function setStatus(message, isError = false) {
+    status.textContent = message;
+    status.classList.toggle('error', isError);
+  }
+  function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  }
+  function clampNumber(id, min, max, fallback) {
+    const n = Number($(id).value);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  }
+  function revokePreviewUrl() {
+    if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+    state.objectUrl = '';
+  }
+  function invalidateOutput() {
+    state.blob = null;
+    state.uploadedUrl = '';
+    $('downloadBtn').disabled = true;
+    // $('uploadBtn').disabled = true;
+    // $('result').classList.remove('visible');
+  }
+
+  async function addFiles(fileList) {
+    const incoming = Array.from(fileList || []);
+    if (!incoming.length) return;
+    let accepted = 0;
+    for (const file of incoming) {
+      if (state.files.length >= maxImages) {
+        setStatus(`最多支持 ${maxImages} 张图片。`, true);
+        break;
+      }
+      if (!allowedTypes.has(file.type)) {
+        setStatus(`已跳过不支持的文件：${file.name}`, true);
+        continue;
+      }
+      if (file.size > maxSourceFileBytes) {
+        setStatus(`已跳过超过 30 MB 的文件：${file.name}`, true);
+        continue;
+      }
+      try {
+        const bitmap = await createImageBitmap(file);
+        state.files.push(file);
+        state.bitmaps.push(bitmap);
+        accepted++;
+      } catch (error) {
+        console.warn('Image decode failed:', file.name, error);
+        setStatus(`无法读取图片：${file.name}`, true);
+      }
+    }
+    if (accepted) {
+      invalidateOutput();
+      renderFileList();
+      renderPreview();
+      setStatus(`已添加 ${accepted} 张图片。`);
+    }
+    fileInput.value = '';
+  }
+
+  function removeFile(index) {
+    state.files.splice(index, 1);
+    state.bitmaps[index]?.close?.();
+    state.bitmaps.splice(index, 1);
+    invalidateOutput();
+    renderFileList();
+    renderPreview();
+  }
+  function moveFile(index, offset) {
+    const target = index + offset;
+    if (target < 0 || target >= state.files.length) return;
+    [state.files[index], state.files[target]] = [state.files[target], state.files[index]];
+    [state.bitmaps[index], state.bitmaps[target]] = [state.bitmaps[target], state.bitmaps[index]];
+    invalidateOutput();
+    renderFileList();
+    renderPreview();
+  }
+
+  function renderFileList() {
+    const list = $('fileList');
+    list.replaceChildren();
+    state.files.forEach((file, index) => {
+      const item = document.createElement('div');
+      item.className = 'file-item';
+      const thumb = document.createElement('img');
+      thumb.alt = '';
+      const url = URL.createObjectURL(file);
+      thumb.src = url;
+      thumb.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+      const info = document.createElement('div');
+      info.style.minWidth = '0';
+      const name = document.createElement('div');
+      name.className = 'file-name';
+      name.textContent = `${index + 1}. ${file.name}`;
+      name.title = file.name;
+      const size = document.createElement('div');
+      size.className = 'file-size';
+      size.textContent = formatBytes(file.size);
+      info.append(name, size);
+      const actions = document.createElement('div');
+      actions.className = 'file-actions';
+      const up = document.createElement('button');
+      up.type = 'button'; up.className = 'small'; up.textContent = '↑'; up.title = '上移'; up.disabled = index === 0;
+      up.addEventListener('click', () => moveFile(index, -1));
+      const down = document.createElement('button');
+      down.type = 'button'; down.className = 'small'; down.textContent = '↓'; down.title = '下移'; down.disabled = index === state.files.length - 1;
+      down.addEventListener('click', () => moveFile(index, 1));
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'small danger'; remove.textContent = '×'; remove.title = '移除';
+      remove.addEventListener('click', () => removeFile(index));
+      actions.append(up, down, remove);
+      item.append(thumb, info, actions);
+      list.append(item);
+    });
+    $('imageCount').textContent = state.files.length ? `共 ${state.files.length} 张，按上方顺序排列` : '尚未添加图片';
+    $('generateBtn').disabled = state.files.length === 0;
+  }
+
+  function getLayout(scaleFactor = 1) {
+    const count = state.bitmaps.length;
+    const columns = Math.min(8, Math.max(1, Math.round(clampNumber('columns', 1, 8, 3))));
+    const rows = Math.ceil(count / columns);
+    const displayWidth = clampNumber('displayWidth', 320, 2000, 960);
+    const pixelRatio = Number($('pixelRatio').value) || 2;
+    const baseScale = Math.min(4096 / (displayWidth * pixelRatio), 1) * scaleFactor;
+    const width = Math.max(1, Math.round(displayWidth * pixelRatio * baseScale));
+    const padding = clampNumber('padding', 0, 160, 24) * pixelRatio * baseScale;
+    const gap = clampNumber('gap', 0, 100, 16) * pixelRatio * baseScale;
+    let ratio;
+    const ratioSetting = $('ratio').value;
+    if (ratioSetting === 'auto') {
+      const first = state.bitmaps[0];
+      ratio = first ? first.width / first.height : 2 / 3;
+    } else {
+      const [w, h] = ratioSetting.split(':').map(Number);
+      ratio = w / h;
+    }
+    const tileWidth = (width - padding * 2 - gap * (columns - 1)) / columns;
+    const tileHeight = tileWidth / ratio;
+    const height = Math.ceil(padding * 2 + rows * tileHeight + (rows - 1) * gap);
+    return { count, columns, rows, width, height, padding, gap, tileWidth, tileHeight, ratio, center: $('centerLastRow').checked };
+  }
+
+  function drawComposite(scaleFactor = 1) {
+    const layout = getLayout(scaleFactor);
+    // Keep canvas allocation within browser-friendly limits for unusually tall grids.
+    const maxSide = 16000;
+    const maxPixels = 36_000_000;
+    if (layout.height > maxSide || layout.width * layout.height > maxPixels) {
+      const safeScale = Math.min(maxSide / layout.height, Math.sqrt(maxPixels / (layout.width * layout.height)));
+      if (safeScale < 1) return drawComposite(scaleFactor * safeScale);
+    }
+    canvas.width = layout.width;
+    canvas.height = layout.height;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = $('background').value || '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let row = 0; row < layout.rows; row++) {
+      const start = row * layout.columns;
+      const itemsInRow = Math.min(layout.columns, layout.count - start);
+      const rowWidth = itemsInRow * layout.tileWidth + Math.max(0, itemsInRow - 1) * layout.gap;
+      const rowOffset = layout.center ? (layout.width - rowWidth) / 2 : layout.padding;
+      for (let col = 0; col < itemsInRow; col++) {
+        const bitmap = state.bitmaps[start + col];
+        const x = rowOffset + col * (layout.tileWidth + layout.gap);
+        const y = layout.padding + row * (layout.tileHeight + layout.gap);
+        const scale = Math.min(layout.tileWidth / bitmap.width, layout.tileHeight / bitmap.height);
+        const drawWidth = bitmap.width * scale;
+        const drawHeight = bitmap.height * scale;
+        const dx = x + (layout.tileWidth - drawWidth) / 2;
+        const dy = y + (layout.tileHeight - drawHeight) / 2;
+        ctx.drawImage(bitmap, dx, dy, drawWidth, drawHeight);
+      }
+    }
+    return layout;
+  }
+
+  function renderPreview() {
+    if (!state.bitmaps.length) {
+      canvas.hidden = true;
+      $('emptyPreview').hidden = false;
+      $('previewMeta').textContent = '等待添加图片';
+      return;
+    }
+    try {
+      const layout = drawComposite(1);
+      canvas.hidden = false;
+      $('emptyPreview').hidden = true;
+      $('previewMeta').textContent = `${layout.width} × ${layout.height} px · ${layout.count} 张`;
+    } catch (error) {
+      console.error(error);
+      setStatus('预览生成失败，请减少图片数量或调整排版参数。', true);
+    }
+  }
+
+  function canvasToBlob(targetCanvas, quality) {
+    return new Promise((resolve, reject) => {
+      targetCanvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('浏览器无法编码 WebP')), 'image/webp', quality);
+    });
+  }
+
+  async function buildOptimizedBlob() {
+    const targetBytes = clampNumber('targetSize', 0.2, 12, 2) * 1024 * 1024;
+    const initialQuality = clampNumber('quality', 65, 95, 86) / 100;
+    const minQuality = 0.66;
+    let scale = 1;
+    let quality = initialQuality;
+    let attempts = 0;
+    while (attempts++ < 28) {
+      const layout = drawComposite(scale);
+      const blob = await canvasToBlob(canvas, quality);
+      if (blob.size <= targetBytes) return { blob, layout, quality, scale, attempts };
+      if (quality > minQuality + 0.001) {
+        quality = Math.max(minQuality, quality - 0.05);
+      } else if (scale > 0.55) {
+        scale = Math.max(0.55, scale * 0.88);
+        quality = initialQuality;
+      } else {
+        return { blob, layout, quality, scale, attempts };
+      }
+    }
+    const layout = drawComposite(scale);
+    const blob = await canvasToBlob(canvas, quality);
+    return { blob, layout, quality, scale, attempts };
+  }
+
+  async function generate() {
+    if (!state.files.length) return;
+    $('generateBtn').disabled = true;
+    $('downloadBtn').disabled = true;
+    // $('uploadBtn').disabled = true;
+    invalidateOutput();
+    setStatus('正在合成并优化图片……');
+    try {
+      const result = await buildOptimizedBlob();
+      state.blob = result.blob;
+      revokePreviewUrl();
+      state.objectUrl = URL.createObjectURL(result.blob);
+      $('downloadBtn').disabled = false;
+      // $('uploadBtn').disabled = false;
+      $('previewMeta').textContent = `${canvas.width} × ${canvas.height} px · ${formatBytes(result.blob.size)} · WebP`;
+      setStatus(`生成完成：${formatBytes(result.blob.size)}，质量参数 ${(result.quality * 100).toFixed(0)}%，尺寸倍率 ${(result.scale * Number($('pixelRatio').value)).toFixed(2)}×。` + (result.blob.size > clampNumber('targetSize', .2, 12, 2) * 1024 * 1024 ? ' 已达到压缩下限，文件仍略大于目标值。' : ''));
+    } catch (error) {
+      console.error(error);
+      setStatus(`生成失败：${error.message || error}`, true);
+    } finally {
+      $('generateBtn').disabled = state.files.length === 0;
+    }
+  }
+
+  function downloadBlob() {
+    if (!state.blob) return;
+    const url = state.objectUrl || URL.createObjectURL(state.blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'image-grid.webp';
+    document.body.append(a); a.click(); a.remove();
+  }
+
+  async function upload() {
+    if (!state.blob) return;
+    // $('uploadBtn').disabled = true;
+    setStatus('正在上传优化后的 WebP……');
+    try {
+      const headers = { 'Content-Type': 'image/webp' };
+      // if (CONFIG.uploadTokenRequired) headers['X-Upload-Token'] = $('uploadToken').value;
+      const response = await fetch(`${CONFIG.basePath}/upload`, { method: 'POST', headers, body: state.blob });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      const root = CONFIG.publicBaseUrl || location.origin;
+      const fullUrl = new URL(data.path, root).href;
+      state.uploadedUrl = fullUrl;
+      $('markdownOutput').value = `![图片拼图](${fullUrl})`;
+      // $('result').classList.add('visible');
+      setStatus(`上传成功：${data.width || canvas.width} × ${data.height || canvas.height} px，${formatBytes(data.bytes || state.blob.size)}。`);
+    } catch (error) {
+      console.error(error);
+      setStatus(`上传失败：${error.message || error}`, true);
+    } finally {
+      // $('uploadBtn').disabled = !state.blob;
+    }
+  }
+
+  async function copyMarkdown() {
+    const text = $('markdownOutput').value;
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('Markdown 已复制到剪贴板。');
+    } catch {
+      $('markdownOutput').focus();
+      $('markdownOutput').select();
+      setStatus('浏览器未授权剪贴板访问，已选中 Markdown，请手动复制。');
+    }
+  }
+
+  function settingsChanged() {
+    invalidateOutput();
+    renderPreview();
+  }
+
+  fileInput.addEventListener('change', e => addFiles(e.target.files));
+  $('addMoreBtn').addEventListener('click', () => fileInput.click());
+  $('clearBtn').addEventListener('click', () => {
+    state.bitmaps.forEach(bitmap => bitmap.close?.());
+    state.files = []; state.bitmaps = [];
+    invalidateOutput(); renderFileList(); renderPreview(); setStatus('已清空图片。');
+  });
+  $('generateBtn').addEventListener('click', generate);
+  $('downloadBtn').addEventListener('click', downloadBlob);
+  // $('uploadBtn').addEventListener('click', upload);
+  // $('copyMarkdownBtn').addEventListener('click', copyMarkdown);
+  // $('openImageBtn').addEventListener('click', () => state.uploadedUrl && window.open(state.uploadedUrl, '_blank', 'noopener,noreferrer'));
+  $('quality').addEventListener('input', () => $('qualityValue').textContent = `${$('quality').value}%`);
+  ['columns','ratio','displayWidth','pixelRatio','padding','gap','background','targetSize','quality','centerLastRow'].forEach(id => {
+    $(id).addEventListener('change', settingsChanged);
+    if (['columns','displayWidth','padding','gap','targetSize'].includes(id)) $(id).addEventListener('input', settingsChanged);
+  });
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragging'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'));
+  dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragging'); addFiles(e.dataTransfer.files); });
+
+  // if (CONFIG.uploadTokenRequired) $('tokenField').style.display = 'grid';
+  renderFileList();
+})();
+</script>
+</body>
+</html>
