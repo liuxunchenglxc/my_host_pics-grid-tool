@@ -85,7 +85,7 @@ function isWebP(bytes: Uint8Array): boolean {
     bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
 }
 
-async function handler(request: Request): Promise<Response> {
+export async function handleRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
 
@@ -156,11 +156,13 @@ async function handler(request: Request): Promise<Response> {
   return new Response("Not Found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
 }
 
-console.log(`Image grid tool listening on :${PORT}`);
-console.log(`UI: ${BASE_PATH || "/"}`);
-console.log(`Upload endpoint: ${UPLOAD_PATH}`);
-console.log(`Image storage: ${DATA_DIR}`);
-Deno.serve({ port: PORT }, (request) => handler(request).catch((error) => {
-  console.error("Request failed:", error);
-  return json({ error: "服务器内部错误。" }, 500);
-}));
+if (import.meta.main) {
+  console.log(`Image grid tool listening on :${PORT}`);
+  console.log(`UI: ${BASE_PATH || "/"}`);
+  console.log(`Upload endpoint: ${UPLOAD_PATH}`);
+  console.log(`Image storage: ${DATA_DIR}`);
+  Deno.serve({ port: PORT }, (request) => handleRequest(request).catch((error) => {
+    console.error("Request failed:", error);
+    return json({ error: "服务器内部错误。" }, 500);
+  }));
+}
